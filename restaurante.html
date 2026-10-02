@@ -13,8 +13,8 @@
 :root{
   --cream:#F6F3EC; --surface:#FFFDF8; --ink:#171511; --red:#C8311B; --yellow:#F2B705;
   --warm-gray:#877F70; --mid-gray:#5C564A; --hairline:#E0D9C9; --beige:#ECE7DB; --green:#0B7A3D;
-  /* Papel picado (mes patrio) */
-  --papel1:#E4007C; --papel2:#00A8E1; --papel3:#FFC61E; --papel4:#0BAA4B; --papel5:#FF6B1A; --papel6:#8E2DA8;
+  /* Temporada: Octubre de terror · Tim Burton */
+  --papel1:#4B2E83; --papel2:#9BE86C; --papel3:#E87B1E; --papel4:#EDE6D6; --papel5:#1A1526; --papel6:#B01E2E;
 }
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
 html,body{height:100%;}
@@ -150,7 +150,7 @@ button{font-family:inherit;cursor:pointer;}
 .sucpill:active{transform:translateY(2px);}
 .sucpill.on{border-color:var(--red);background:var(--red);color:#fff;}
 /* Papel picado (mes patrio) */
-.papel{display:flex;justify-content:center;gap:1px;background:var(--ink);overflow:hidden;line-height:0;padding:0 4px;}
+.papel{display:flex;justify-content:center;gap:1px;overflow:hidden;line-height:0;padding:0 4px;background:repeating-linear-gradient(135deg,var(--ink) 0 11px,#2A2140 11px 22px);}
 .papel i{flex:1 1 auto;min-width:20px;max-width:46px;height:28px;position:relative;display:block;clip-path:polygon(0 0,100% 0,100% 60%,50% 100%,0 60%);}
 .papel i::before{content:"";position:absolute;top:6px;left:50%;transform:translateX(-50%);width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.55);}
 .papel i::after{content:"";position:absolute;top:14px;left:50%;transform:translateX(-50%);width:15px;height:3px;border-radius:2px;background:rgba(255,255,255,.45);}
@@ -160,7 +160,7 @@ button{font-family:inherit;cursor:pointer;}
 
 <div class="papel" id="papel" aria-hidden="true"></div>
 <div class="top">
-  <div class="brand">🎉 Restaurante Trikles <small class="serif">arma tu plato</small></div>
+  <div class="brand">🎃 Restaurante Trikles <small class="serif">arma tu plato</small></div>
   <button class="btn3d ghost back hidden" id="btnBack" onclick="goMenu()">← Menú</button>
 </div>
 
