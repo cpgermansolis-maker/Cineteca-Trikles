@@ -34,9 +34,9 @@
   --amber:#B98A00; --warm-gray:#877F70; --mid-gray:#5C564A; --hairline:#E0D9C9;
   --input-border:#D6CFBE; --beige:#ECE7DB; --cream-dim:#C9C0AC; --hairline-dark:#3A352B;
   --light-on-dark:#B5AD9D; --gray-on-dark:#8A8275;
-  /* Temporada: Octubre de terror · estilo Tim Burton */
-  --moss:#4B2E83; --spore:#9BE86C;
-  --papel1:#4B2E83; --papel2:#9BE86C; --papel3:#E87B1E; --papel4:#EDE6D6; --papel5:#1A1526; --papel6:#B01E2E;
+  /* Temporada: Navidad · pino, dorado y rojo */
+  --moss:#0F5C3C; --spore:#6FCF97;
+  --papel1:#C8311B; --papel2:#0F5C3C; --papel3:#F2B705; --papel4:#F6F3EC; --papel5:#0A3D29; --papel6:#B01E2E;
 }
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
 html{scroll-behavior:smooth;}
@@ -54,6 +54,10 @@ button{font-family:inherit;}
 @keyframes popcornPop{0%,100%{transform:translateY(0) scale(1) rotate(0deg);}30%{transform:translateY(-16px) scale(1.18) rotate(-10deg);}55%{transform:translateY(0) scale(1) rotate(4deg);}}
 @keyframes spin{to{transform:rotate(360deg);}}
 @media (prefers-reduced-motion: reduce){*{animation-duration:.001ms !important;animation-iteration-count:1 !important;scroll-behavior:auto !important;}}
+/* Nieve navideña */
+@keyframes snowFall{0%{transform:translateY(-12vh) translateX(0) rotate(0deg);opacity:0;}8%{opacity:1;}100%{transform:translateY(112vh) translateX(var(--drift,20px)) rotate(240deg);opacity:.15;}}
+.snow{position:fixed;inset:0;pointer-events:none;z-index:95;overflow:hidden;}
+.snow b{position:absolute;top:-12vh;color:#D6E6F2;text-shadow:0 1px 3px rgba(70,100,130,.3);animation-name:snowFall;animation-timing-function:linear;animation-iteration-count:infinite;will-change:transform;}
 
 .container{max-width:1280px;margin:0 auto;padding-left:48px;padding-right:48px;}
 
@@ -92,13 +96,13 @@ button{font-family:inherit;}
 /* ============ TEMA DE TEMPORADA · Octubre de Terror / Tim Burton ============ */
 .season-bar{background:var(--moss);color:var(--cream);text-align:center;font-size:11.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;padding:9px 16px;line-height:1.4;}
 .season-bar b{color:var(--spore);}
-.hero-kicker{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--moss);background:rgba(75,46,131,.12);border:1px solid var(--moss);border-radius:2px;padding:7px 14px;margin-bottom:22px;animation:fadeUp .7s .04s ease both;}
+.hero-kicker{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--moss);background:rgba(15,92,60,.12);border:1px solid var(--moss);border-radius:2px;padding:7px 14px;margin-bottom:22px;animation:fadeUp .7s .04s ease both;}
 /* Banderín de temporada (pennants góticos sobre rayas Beetlejuice) */
 .papel{display:flex;justify-content:center;gap:1px;overflow:hidden;line-height:0;padding:0 4px;
-  background:repeating-linear-gradient(135deg,var(--ink) 0 11px,#2A2140 11px 22px);}
+  background:repeating-linear-gradient(135deg,var(--moss) 0 11px,#0A3D29 11px 22px);}
 .papel i{flex:1 1 auto;min-width:20px;max-width:46px;height:30px;position:relative;display:block;clip-path:polygon(0 0,100% 0,100% 60%,50% 100%,0 60%);}
-.papel i::before{content:"";position:absolute;top:6px;left:50%;transform:translateX(-50%);width:8px;height:8px;border-radius:50%;background:rgba(0,0,0,.45);}
-.papel i::after{content:"";position:absolute;top:15px;left:50%;transform:translateX(-50%);width:14px;height:3px;border-radius:2px;background:rgba(0,0,0,.3);}
+.papel i::before{content:"";position:absolute;top:5px;left:50%;transform:translateX(-50%);width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.8);box-shadow:0 0 6px rgba(255,255,255,.55);}
+.papel i::after{content:"";position:absolute;top:14px;left:50%;transform:translateX(-50%);width:12px;height:3px;border-radius:2px;background:rgba(255,255,255,.35);}
 .hero-kicker .ball{font-size:14px;}
 .hero-word{display:inline-block;font-family:'Instrument Serif',serif;font-style:italic;font-weight:400;text-transform:lowercase;letter-spacing:0;color:var(--red);transition:opacity .32s ease, transform .32s ease;}
 .hero-word.swap{opacity:0;transform:translateY(8px);}
@@ -370,8 +374,11 @@ button{font-family:inherit;}
 </head>
 <body>
 
-<!-- ============ BANDA DE TEMPORADA · OCTUBRE DE TERROR ============ -->
-<div class="season-bar">🦇 <b>Octubre de sustos</b> · bienvenidos al cine embrujado 🎃</div>
+<!-- ============ NIEVE NAVIDEÑA ============ -->
+<div class="snow" id="snow" aria-hidden="true"></div>
+
+<!-- ============ BANDA DE TEMPORADA · NAVIDAD ============ -->
+<div class="season-bar">🎄 <b>Felices fiestas</b> · funciones navideñas en la casa del arte ❄️</div>
 <div class="papel" id="papel" aria-hidden="true"></div>
 
 <!-- ============ HEADER ============ -->
@@ -394,7 +401,7 @@ button{font-family:inherit;}
 <!-- ============ HERO ============ -->
 <section id="inicio" class="hero">
   <img class="hero-logo" id="heroLogo" src="logo.png.jpeg" alt="Cineteca Trikles">
-  <div class="hero-kicker"><span class="ball">🦇</span> Octubre Burton · Noches de terror</div>
+  <div class="hero-kicker"><span class="ball">🎄</span> Temporada navideña · funciones de fin de año</div>
   <h1 class="hero-title">El cine como<br><span class="serif">excusa</span> para<br><span class="hero-word" id="heroWord">encontrarnos</span>.</h1>
   <div class="hero-row">
     <p class="hero-intro" id="heroIntro">Cartelera curada, funciones privadas y eventos culturales en la casa del arte.</p>
@@ -415,18 +422,18 @@ button{font-family:inherit;}
 <div class="marquee" aria-hidden="true">
   <div class="marquee-track">
     <div class="marquee-group">
-      <span class="mq-word">NOCHES DE TERROR</span><span class="mq-pop">🦇</span>
-      <span class="mq-serif">La casa del arte</span><span>🕸️</span>
-      <span class="mq-word">CINE EMBRUJADO</span><span class="mq-dot">●</span>
-      <span class="mq-word">SUSTOS Y RISAS</span><span class="mq-dot">●</span>
-      <span class="mq-word">CINETECA TRIKLES</span><span class="mq-pop">🎃</span>
+      <span class="mq-word">FELICES FIESTAS</span><span class="mq-pop">🎄</span>
+      <span class="mq-serif">La casa del arte</span><span>❄️</span>
+      <span class="mq-word">CINE NAVIDEÑO</span><span class="mq-dot">●</span>
+      <span class="mq-word">NOCHES DE INVIERNO</span><span class="mq-dot">●</span>
+      <span class="mq-word">CINETECA TRIKLES</span><span class="mq-pop">🎅</span>
     </div>
     <div class="marquee-group">
-      <span class="mq-word">NOCHES DE TERROR</span><span class="mq-pop">🦇</span>
-      <span class="mq-serif">La casa del arte</span><span>🕸️</span>
-      <span class="mq-word">CINE EMBRUJADO</span><span class="mq-dot">●</span>
-      <span class="mq-word">SUSTOS Y RISAS</span><span class="mq-dot">●</span>
-      <span class="mq-word">CINETECA TRIKLES</span><span class="mq-pop">🎃</span>
+      <span class="mq-word">FELICES FIESTAS</span><span class="mq-pop">🎄</span>
+      <span class="mq-serif">La casa del arte</span><span>❄️</span>
+      <span class="mq-word">CINE NAVIDEÑO</span><span class="mq-dot">●</span>
+      <span class="mq-word">NOCHES DE INVIERNO</span><span class="mq-dot">●</span>
+      <span class="mq-word">CINETECA TRIKLES</span><span class="mq-pop">🎅</span>
     </div>
   </div>
 </div>
@@ -718,6 +725,26 @@ function renderConfig() {
   if (config.horario) rows.push(`<div><span class="fc-label">HORARIO</span>${esc(config.horario)}</div>`);
   if (config.causa_actual) rows.push(`<div><span class="fc-label">CAUSA DEL MES</span>${esc(config.causa_actual)}</div>`);
   document.getElementById('footerContact').innerHTML = rows.join('') || '<div>Información de contacto próximamente.</div>';
+  applyTiendaVisibility();
+}
+
+// ============ VISIBILIDAD DE LA TIENDA ============
+// Muestra u oculta la sección "Tienda · Dulcería" en TODO el sitio.
+// Se controla desde la hoja de Configuración con la clave  tienda_visible :
+//   • Para OCULTARLA, escribe en el valor:  no   (también sirve: off, false, 0, oculta, cerrada)
+//   • Para MOSTRARLA, escribe:  si   (o deja el valor vacío / borra la fila)
+// Si la clave no existe, la tienda se muestra normalmente.
+function tiendaVisible() {
+  const raw = (config && config.tienda_visible != null) ? String(config.tienda_visible).trim().toLowerCase() : '';
+  if (!raw) return true;
+  return !['no', 'off', 'false', '0', 'oculta', 'ocultar', 'oculto', 'apagada', 'apagado', 'cerrada', 'cerrado', 'inactiva', 'no visible'].includes(raw);
+}
+function applyTiendaVisibility() {
+  const visible = tiendaVisible();
+  const sec = document.getElementById('tienda');
+  if (sec) sec.style.display = visible ? '' : 'none';
+  document.querySelectorAll('a.nav-link[href="#tienda"]').forEach(a => { a.style.display = visible ? '' : 'none'; });
+  if (!visible) { cart = {}; renderCartBar(); }   // al ocultar, vacía el carrito y esconde la barra de pago
 }
 
 // ============ FEATURED ============
@@ -1199,12 +1226,30 @@ function adHtml(e) {
   for (let i = 0; i < n; i++) h += `<i style="background:var(${cols[i % cols.length]})"></i>`;
   cont.innerHTML = h;
 })();
+// Nieve navideña: copos ligeros de fondo (se congelan si el usuario pidió menos movimiento).
+(function () {
+  const layer = document.getElementById('snow');
+  if (!layer) return;
+  const flakes = ['❄', '❅', '•', '✦'];
+  const n = Math.min(26, Math.max(12, Math.round(window.innerWidth / 60)));
+  let h = '';
+  for (let i = 0; i < n; i++) {
+    const left = (Math.random() * 100).toFixed(2);
+    const size = (6 + Math.random() * 12).toFixed(1);
+    const dur = (9 + Math.random() * 11).toFixed(1);
+    const delay = (-Math.random() * 20).toFixed(1);
+    const drift = (Math.random() * 60 - 30).toFixed(0) + 'px';
+    const op = (0.4 + Math.random() * 0.5).toFixed(2);
+    h += `<b style="left:${left}%;font-size:${size}px;opacity:${op};--drift:${drift};animation-duration:${dur}s;animation-delay:${delay}s;">${flakes[i % flakes.length]}</b>`;
+  }
+  layer.innerHTML = h;
+})();
 // Eslogan rotativo: cambia la última palabra de "El cine como excusa para ___".
 (function () {
   const el = document.getElementById('heroWord');
   if (!el) return;
-  const WORDS = ['encontrarnos', 'reírnos', 'soñar', 'perdernos', 'abrazarnos',
-    'asustarnos', 'emocionarnos', 'recordar', 'conectar', 'imaginar', 'estremecernos', 'vivir'];
+  const WORDS = ['encontrarnos', 'reírnos', 'soñar', 'abrazarnos', 'celebrar',
+    'reunirnos', 'emocionarnos', 'recordar', 'conectar', 'compartir', 'imaginar', 'vivir'];
   let i = 0;
   setInterval(function () {
     i = (i + 1) % WORDS.length;
