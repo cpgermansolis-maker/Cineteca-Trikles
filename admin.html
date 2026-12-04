@@ -159,6 +159,7 @@ textarea{min-height:70px;resize:vertical;}
     <span class="brand">CINETECA TRIKLES · PANEL</span>
     <span class="who" id="whoName"></span>
     <span class="actions">
+      <button class="btn btn-out btn-sm" onclick="openUsers()">Equipo</button>
       <button class="btn btn-out btn-sm" onclick="openSecurity()">Seguridad</button>
       <button class="btn btn-out btn-sm" onclick="openChangePass()">Cambiar contraseña</button>
       <button class="btn btn-out btn-sm" onclick="logout()">Salir</button>
@@ -285,6 +286,32 @@ textarea{min-height:70px;resize:vertical;}
     <label class="field">NUEVA CONTRASEÑA<input id="cpNueva" type="password" autocomplete="new-password"></label>
     <button class="btn btn-ink" style="width:100%;" onclick="changePass()">Guardar</button>
     <p class="hint">Mínimo 6 caracteres.</p>
+  </div>
+</div>
+
+<!-- MODAL EQUIPO / USUARIOS -->
+<div class="overlay" id="usersModal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeOverlay('usersModal')" aria-label="Cerrar">✕</button>
+    <h2>Equipo · perfiles de acceso</h2>
+    <p class="hint" id="usersMsg" style="margin-bottom:14px;">Cada persona entra con su propio usuario y contraseña.</p>
+    <div id="usersList"><div class="empty"><div class="spinner"></div></div></div>
+    <div id="usersAdd" style="border-top:1px solid var(--hairline);margin-top:18px;padding-top:16px;display:none;">
+      <div class="label" style="margin-bottom:10px;">Agregar perfil nuevo</div>
+      <div class="grid2">
+        <label class="field">USUARIO<input id="nuUser" type="text" autocapitalize="none" autocomplete="off" placeholder="ej. maria"></label>
+        <label class="field">NOMBRE<input id="nuNombre" type="text" placeholder="ej. María López"></label>
+      </div>
+      <div class="grid2">
+        <label class="field">CONTRASEÑA<input id="nuPass" type="text" autocomplete="off" placeholder="mínimo 6 caracteres"></label>
+        <label class="field">ROL<select id="nuRol">
+          <option value="staff">Staff (uso normal del panel)</option>
+          <option value="admin">Administrador (además gestiona perfiles)</option>
+        </select></label>
+      </div>
+      <button class="btn btn-ink" style="width:100%;" onclick="crearUsuario()">Crear perfil</button>
+      <p class="hint" style="margin-top:10px;">La contraseña se guarda <b>encriptada</b>. Compártela con la persona; luego ella puede cambiarla desde “Cambiar contraseña”.</p>
+    </div>
   </div>
 </div>
 
@@ -424,6 +451,79 @@ async function loadAll(){
     eventos = r.eventos||[]; productos = r.productos||[];
     renderEvents(); renderProducts();
   }catch(err){ toast('No se pudieron cargar los datos.','error'); }
+}
+
+// ===== EQUIPO / USUARIOS (perfiles de acceso) =====
+async function openUsers(){
+  openOverlay('usersModal');
+  document.getElementById('usersAdd').style.display='none';
+  document.getElementById('usersMsg').textContent='Cargando…';
+  document.getElementById('usersList').innerHTML='<div class="empty"><div class="spinner"></div></div>';
+  try{
+    const r=await api({action:'listUsers', token});
+    if(r.status!=='ok'){
+      if(/sesión/i.test(r.message||'')){ sessionExpired(); return; }
+      document.getElementById('usersMsg').textContent='Perfiles de acceso al panel.';
+      document.getElementById('usersList').innerHTML='<div class="empty">'+esc(r.message||'Solo un administrador puede gestionar los perfiles.')+'</div>';
+      return;
+    }
+    document.getElementById('usersMsg').textContent='Cada persona entra con su propio usuario y contraseña. Solo un administrador puede gestionar esta lista.';
+    document.getElementById('usersAdd').style.display='block';
+    renderUsers(r.usuarios||[], r.yo||'');
+  }catch(e){ document.getElementById('usersList').innerHTML='<div class="empty">Error de conexión.</div>'; }
+}
+function renderUsers(list, yo){
+  const el=document.getElementById('usersList');
+  if(!list.length){ el.innerHTML='<div class="empty">Aún no hay perfiles.</div>'; return; }
+  el.innerHTML=list.map(function(u){
+    const esYo = String(u.usuario).toLowerCase()===String(yo).toLowerCase();
+    const activo = !!u.activo;
+    return '<div class="row"><div><div class="rtitle">'+esc(u.nombre||u.usuario)+(esYo?' <span class="pill on">tú</span>':'')+'</div>'+
+      '<div class="rmeta">@'+esc(u.usuario)+' · '+(u.rol==='admin'?'Administrador':'Staff')+' <span class="pill '+(activo?'on':'off')+'">'+(activo?'Activo':'Inactivo')+'</span></div></div>'+
+      '<div class="ractions"><button class="btn btn-out btn-sm" onclick="resetUsuario(\''+esc(u.usuario)+'\')">Cambiar contraseña</button>'+
+      (esYo?'':'<button class="btn btn-out btn-sm" onclick="toggleUsuario(\''+esc(u.usuario)+'\','+(activo?'false':'true')+')">'+(activo?'Desactivar':'Activar')+'</button>'+
+        '<button class="btn btn-red btn-sm" onclick="borrarUsuario(\''+esc(u.usuario)+'\')">Borrar</button>')+
+      '</div></div>';
+  }).join('');
+}
+async function crearUsuario(){
+  const usuario=val('nuUser'), nombre=val('nuNombre'), pass=val('nuPass'), rol=document.getElementById('nuRol').value;
+  if(!usuario||!pass){ toast('Escribe usuario y contraseña.','error'); return; }
+  if(pass.length<6){ toast('La contraseña debe tener al menos 6 caracteres.','error'); return; }
+  try{
+    const r=await api({action:'createUser', token, usuario, nombre, pass, rol});
+    if(r.status==='ok'){ toast('Perfil creado ✓','success'); document.getElementById('nuUser').value=''; document.getElementById('nuNombre').value=''; document.getElementById('nuPass').value=''; openUsers(); }
+    else if(/sesión/i.test(r.message||'')) sessionExpired();
+    else toast(r.message||'No se pudo crear.','error');
+  }catch(e){ toast('Error de conexión.','error'); }
+}
+async function toggleUsuario(usuario, activar){
+  try{
+    const r=await api({action:'setUserActive', token, usuario, activo: activar});
+    if(r.status==='ok'){ toast(activar?'Perfil activado ✓':'Perfil desactivado ✓','success'); openUsers(); }
+    else if(/sesión/i.test(r.message||'')) sessionExpired();
+    else toast(r.message||'No se pudo.','error');
+  }catch(e){ toast('Error de conexión.','error'); }
+}
+async function resetUsuario(usuario){
+  const nueva=prompt('Nueva contraseña para @'+usuario+' (mínimo 6 caracteres):');
+  if(nueva===null) return;
+  if(String(nueva).length<6){ toast('La contraseña debe tener al menos 6 caracteres.','error'); return; }
+  try{
+    const r=await api({action:'resetUserPass', token, usuario, nueva});
+    if(r.status==='ok') toast('Contraseña actualizada ✓','success');
+    else if(/sesión/i.test(r.message||'')) sessionExpired();
+    else toast(r.message||'No se pudo.','error');
+  }catch(e){ toast('Error de conexión.','error'); }
+}
+async function borrarUsuario(usuario){
+  if(!confirm('¿Borrar el perfil @'+usuario+'? Esa persona ya no podrá entrar.')) return;
+  try{
+    const r=await api({action:'deleteUser', token, usuario});
+    if(r.status==='ok'){ toast('Perfil borrado ✓','success'); openUsers(); }
+    else if(/sesión/i.test(r.message||'')) sessionExpired();
+    else toast(r.message||'No se pudo.','error');
+  }catch(e){ toast('Error de conexión.','error'); }
 }
 
 // ===== TABS =====
