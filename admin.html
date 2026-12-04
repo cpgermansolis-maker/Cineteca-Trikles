@@ -345,8 +345,10 @@ async function doLogin(e){
   }catch(err){ document.getElementById('liMsg').textContent='Error de conexión.'; }
   btn.disabled=false; btn.textContent='Entrar';
 }
-function logout(){ token=''; localStorage.removeItem(TK); localStorage.removeItem(NM); location.reload(); }
-function sessionExpired(){ toast('Sesión expirada, vuelve a entrar.','error'); setTimeout(logout, 1500); }
+// "Salir" cierra la sesión y manda al inicio de la aplicación pública (no al login de admin).
+function logout(){ token=''; localStorage.removeItem(TK); localStorage.removeItem(NM); location.href='index.html'; }
+// Si la sesión expira sola, regresa a la pantalla de login de admin para volver a entrar.
+function sessionExpired(){ toast('Sesión expirada, vuelve a entrar.','error'); setTimeout(function(){ token=''; localStorage.removeItem(TK); localStorage.removeItem(NM); location.reload(); }, 1500); }
 
 // ===== RECUPERACIÓN DE CONTRASEÑA (pantalla de login) =====
 function showRecovery(){ document.getElementById('loginCard').style.display='none'; document.getElementById('recoveryCard').style.display='block'; const u=val('liUser'); if(u) document.getElementById('rcUser').value=u; }
