@@ -110,6 +110,7 @@ textarea{min-height:70px;resize:vertical;}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js" defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js" defer></script>
 </head>
 <body>
 
@@ -171,6 +172,7 @@ textarea{min-height:70px;resize:vertical;}
       <button class="tab" id="tabDulceria" onclick="showTab('dulceria')">Dulcería</button>
       <button class="tab" id="tabMenu" onclick="showTab('menu')">🍔 Menú</button>
       <button class="tab" id="tabReservas" onclick="showTab('reservas')">🎟️ Reservas</button>
+      <button class="tab" id="tabEntradas" onclick="showTab('entradas')">📷 Entradas</button>
       <button class="tab" id="tabCodigos" onclick="showTab('codigos')">🎫 Códigos</button>
       <button class="tab" id="tabFinanzas" onclick="showTab('finanzas')">Finanzas</button>
       <button class="tab" id="tabCocina" onclick="showTab('cocina')">🍳 Cocina</button>
@@ -248,6 +250,40 @@ textarea{min-height:70px;resize:vertical;}
         <button class="btn btn-out btn-sm" onclick="descargarReservasPDF()">📄 PDF</button>
       </div>
       <div id="reservasList"><div class="empty"><div class="spinner"></div></div></div>
+    </div>
+
+    <div id="panelEntradas" style="display:none;">
+      <style>
+        #scanResult{padding:22px 16px;border-radius:10px;text-align:center;font-weight:800;font-size:21px;line-height:1.3;border:2px solid var(--hairline);background:var(--surface);}
+        #scanResult small{display:block;font-weight:600;font-size:14px;margin-top:6px;opacity:.92;}
+        .scan-idle{color:var(--warm-gray);}
+        .scan-ok{background:#E6F6EC !important;border-color:#1a7f43 !important;color:#0d5c2e !important;}
+        .scan-bad{background:#FBE9E7 !important;border-color:#C8311B !important;color:#8f1c0d !important;}
+        .scan-warn{background:#FFF6D6 !important;border-color:#B98A00 !important;color:#6b5200 !important;}
+        #qrReader{border-radius:10px;overflow:hidden;}
+      </style>
+      <div class="panel-head">
+        <span class="label">Entradas · escanear QR <span id="entradasLive" style="color:var(--green);font-weight:800;margin-left:6px;"></span></span>
+        <button class="btn btn-ink btn-sm" onclick="openVentaPuerta()">+ Vender en puerta</button>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;align-items:start;">
+        <div>
+          <div id="scanResult" class="scan-idle">Listo para escanear</div>
+          <div id="qrReader" style="width:100%;max-width:360px;margin:12px auto;"></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;">
+            <button class="btn btn-ink btn-sm" id="scanStartBtn" onclick="startScanner()">📷 Iniciar cámara</button>
+            <button class="btn btn-out btn-sm" id="scanStopBtn" onclick="stopScanner()" style="display:none;">Detener cámara</button>
+          </div>
+          <div style="margin-top:16px;border-top:1px solid var(--hairline);padding-top:12px;">
+            <label class="field">¿Sin cámara? Escribe el código<input id="manualCode" type="text" placeholder="TRK-XXXXXX" style="text-transform:uppercase;" onkeydown="if(event.key==='Enter')validarManual()"></label>
+            <button class="btn btn-out btn-sm" onclick="validarManual()">Validar código</button>
+          </div>
+        </div>
+        <div>
+          <div class="label" style="margin-bottom:8px;">Ya ingresaron hoy · <span id="entradasCount" style="color:var(--green);">0</span></div>
+          <div id="entradasList"><div class="empty">Aún no hay accesos hoy.</div></div>
+        </div>
+      </div>
     </div>
 
     <div id="panelCodigos" style="display:none;">
@@ -528,7 +564,7 @@ async function borrarUsuario(usuario){
 
 // ===== TABS =====
 function showTab(t){
-  ['Cartelera','Dulceria','Menu','Reservas','Codigos','Finanzas','Cocina'].forEach(x=>{
+  ['Cartelera','Dulceria','Menu','Reservas','Codigos','Finanzas','Cocina','Entradas'].forEach(x=>{
     const tab = x.toLowerCase();
     document.getElementById('panel'+x).style.display = (tab===t)?'block':'none';
     document.getElementById('tab'+x).classList.toggle('active', tab===t);
@@ -538,6 +574,117 @@ function showTab(t){
   if(t==='reservas') startReservas(); else stopReservas();
   if(t==='codigos') loadCodigos();
   if(t==='cocina') startCocina(); else stopCocina();
+  if(t==='entradas') startEntradas(); else stopEntradas();
+}
+
+// ===== ENTRADAS · lector de QR en la puerta =====
+let _qr=null, _scanning=false, _lastScan={code:'',t:0}, entradasTimer=null;
+function startEntradas(){
+  loadEntradas();
+  if(entradasTimer) clearInterval(entradasTimer);
+  entradasTimer=setInterval(loadEntradas, 15000);
+}
+function stopEntradas(){
+  if(entradasTimer){ clearInterval(entradasTimer); entradasTimer=null; }
+  stopScanner();
+}
+function setScan(cls, html){ const el=document.getElementById('scanResult'); if(el){ el.className=cls; el.innerHTML=html; } }
+function beepScan(ok){ try{ if(navigator.vibrate) navigator.vibrate(ok?90:[70,50,70]); }catch(_){ } }
+async function startScanner(){
+  if(_scanning) return;
+  if(typeof Html5Qrcode==='undefined'){ toast('No cargó el lector de QR. Revisa tu conexión.','error'); return; }
+  try{
+    _qr=new Html5Qrcode('qrReader');
+    await _qr.start({facingMode:'environment'}, {fps:10, qrbox:{width:240,height:240}}, onScan, function(){});
+    _scanning=true;
+    document.getElementById('scanStartBtn').style.display='none';
+    document.getElementById('scanStopBtn').style.display='';
+    document.getElementById('entradasLive').textContent='● CÁMARA ACTIVA';
+    setScan('scan-idle','Apunta al código QR del cliente');
+  }catch(err){ toast('No se pudo abrir la cámara. Da permiso o usa el código manual.','error'); }
+}
+async function stopScanner(){
+  document.getElementById('entradasLive').textContent='';
+  var sb=document.getElementById('scanStartBtn'); if(sb) sb.style.display='';
+  var tb=document.getElementById('scanStopBtn'); if(tb) tb.style.display='none';
+  if(_qr && _scanning){ try{ await _qr.stop(); _qr.clear(); }catch(_){ } }
+  _scanning=false; _qr=null;
+}
+function onScan(text){
+  const now=Date.now();
+  if(text===_lastScan.code && (now-_lastScan.t)<3000) return; // evita doble lectura del mismo QR
+  _lastScan={code:text, t:now};
+  validarEntrada(text);
+}
+function validarManual(){ const c=val('manualCode'); if(!c){ toast('Escribe un código.','error'); return; } validarEntrada(c.toUpperCase()); }
+async function validarEntrada(codigo){
+  setScan('scan-idle','Validando…');
+  try{
+    const r=await api({action:'validarEntrada', token, codigo});
+    if(r.status!=='ok'){ if(/sesión/i.test(r.message||'')){ sessionExpired(); return; } setScan('scan-bad','❌ Error'); toast(r.message||'Error','error'); return; }
+    const i=r.info||{};
+    const quien = i.nombre ? ('<small>'+esc(i.nombre)+(i.titulo?(' · '+esc(i.titulo)):'')+(i.cantidad?(' · '+esc(String(i.cantidad))+' lugar(es)'):'')+(String(i.pase)==='VIP'?' · 👑 VIP':'')+'</small>') : '';
+    if(r.resultado==='valido'){ beepScan(true); setScan('scan-ok','✅ ACCESO VÁLIDO'+quien); loadEntradas(); }
+    else if(r.resultado==='ya_usado'){ beepScan(false); setScan('scan-warn','⚠️ BOLETO YA USADO'+quien+'<small>Escaneado: '+esc(i.cuando||'')+(i.por?(' · '+esc(i.por)):'')+'</small>'); }
+    else if(r.resultado==='no_pagada'){ beepScan(false); setScan('scan-bad','❌ SIN PAGAR'+quien+'<small>Esta reserva aún no está pagada.</small>'); }
+    else if(r.resultado==='cancelada'){ beepScan(false); setScan('scan-bad','❌ CANCELADA'+quien); }
+    else { beepScan(false); setScan('scan-bad','❌ NO EXISTE<small>Este código no está en el sistema.</small>'); }
+    const mc=document.getElementById('manualCode'); if(mc) mc.value='';
+  }catch(e){ setScan('scan-bad','❌ Error de conexión'); }
+}
+async function loadEntradas(){
+  try{
+    const r=await api({action:'listEntradas', token});
+    if(r.status!=='ok') return;
+    const cnt=document.getElementById('entradasCount'); if(cnt) cnt.textContent=(r.totalPersonas||0)+' personas · '+(r.totalRegistros||0)+' boletos';
+    const el=document.getElementById('entradasList'); if(!el) return;
+    const list=r.entradas||[];
+    if(!list.length){ el.innerHTML='<div class="empty">Aún no hay accesos hoy.</div>'; return; }
+    el.innerHTML=list.map(function(e){
+      return '<div class="row"><div><div class="rtitle">'+esc(e.nombre||'—')+(String(e.pase)==='VIP'?' <span class="pill on">VIP</span>':'')+'</div>'+
+        '<div class="rmeta">'+esc(e.titulo||'')+' · '+esc(String(e.cantidad||'1'))+' lugar(es) · '+esc(String(e.check_in||'').slice(11,16))+(e.por?(' · '+esc(e.por)):'')+'</div></div>'+
+        '<div class="ractions"><span class="pill on">Entró</span></div></div>';
+    }).join('');
+  }catch(e){ }
+}
+// ---- Venta en puerta ----
+function openVentaPuerta(){
+  const evs=(eventos||[]);
+  if(!evs.length){ toast('No hay eventos cargados.','error'); return; }
+  const opts=evs.map(function(e){ return '<option value="'+esc(e.ID_Evento)+'" data-precio="'+esc(e.Precio_MXN||'0')+'" data-vip="'+esc(e.Precio_VIP||'')+'" data-tit="'+esc(e.Titulo||'')+'">'+esc(e.Titulo||('Evento '+e.ID_Evento))+'</option>'; }).join('');
+  document.getElementById('formBody').innerHTML=
+    '<h2>Vender en puerta</h2>'+
+    '<p class="hint" style="margin-bottom:12px;">Registra una venta en el momento. Queda <b>pagada</b> y marcada como <b>ingresada</b>.</p>'+
+    '<label class="field">EVENTO<select id="vpEvento" onchange="vpCalc()">'+opts+'</select></label>'+
+    '<label class="field">NOMBRE (opcional)<input id="vpNombre" type="text" placeholder="Cliente en puerta"></label>'+
+    '<div class="grid2"><label class="field">CANTIDAD<input id="vpCant" type="number" min="1" value="1" oninput="vpCalc()"></label>'+
+    '<label class="field">PASE<select id="vpPase" onchange="vpCalc()"><option value="General">General</option><option value="VIP">VIP</option></select></label></div>'+
+    '<div id="vpTotal" style="margin:4px 0 14px;"></div>'+
+    '<button class="btn btn-ink" style="width:100%;" id="vpBtn" onclick="confirmarVentaPuerta()">Cobrar y registrar entrada</button>';
+  openOverlay('formModal');
+  vpCalc();
+}
+function vpCalc(){
+  const sel=document.getElementById('vpEvento'); if(!sel||!sel.options.length) return;
+  const op=sel.options[sel.selectedIndex];
+  const cant=Math.max(1, parseInt(document.getElementById('vpCant').value)||1);
+  const pase=document.getElementById('vpPase').value;
+  const precio = pase==='VIP' ? (parseFloat(op.dataset.vip)||0) : (parseFloat(op.dataset.precio)||0);
+  document.getElementById('vpTotal').innerHTML='<div style="background:var(--ink);color:#fff;border-radius:8px;padding:12px;text-align:center;"><div style="font-size:11px;letter-spacing:.1em;opacity:.8;">TOTAL A COBRAR</div><div style="font-size:24px;font-weight:900;">$'+(precio*cant).toLocaleString('es-MX')+'</div></div>';
+}
+async function confirmarVentaPuerta(){
+  const sel=document.getElementById('vpEvento'); const op=sel.options[sel.selectedIndex];
+  if(!op){ toast('Elige un evento.','error'); return; }
+  const cant=Math.max(1, parseInt(document.getElementById('vpCant').value)||1);
+  const pase=document.getElementById('vpPase').value;
+  const btn=document.getElementById('vpBtn'); btn.disabled=true; btn.textContent='Registrando…';
+  try{
+    const r=await api({action:'ventaPuerta', token, ID_Evento:op.value, Titulo_Evento:op.dataset.tit, Nombre:(val('vpNombre')||'Venta en puerta'), cantidad:cant, Tipo_Pase:pase, Precio_VIP:op.dataset.vip});
+    if(r.status==='ok'){ toast('Entrada vendida ✓ Folio '+r.folio,'success'); closeOverlay('formModal'); loadEntradas(); }
+    else if(r.status==='full'){ btn.disabled=false; btn.textContent='Cobrar y registrar entrada'; toast('Ya no hay cupo. Quedan '+r.disponible+'.','error'); }
+    else if(/sesión/i.test(r.message||'')) sessionExpired();
+    else { btn.disabled=false; btn.textContent='Cobrar y registrar entrada'; toast(r.message||'No se pudo.','error'); }
+  }catch(e){ btn.disabled=false; btn.textContent='Cobrar y registrar entrada'; toast('Error de conexión.','error'); }
 }
 
 // ===== PLATILLOS (plantillas sobre el catálogo del POS) =====
